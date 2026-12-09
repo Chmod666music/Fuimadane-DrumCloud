@@ -74,6 +74,25 @@ int main()
     }
     assert(!loadAudioFileToFloat("broken.wav", audio, &error));
     assert(!loadAudioFilePreview("broken.wav", preview, &error));
+    // IEEE float WAV may contain non-finite samples. Neither the engine nor
+    // the waveform path may accept them, regardless of which channel is bad.
+    for (const uint32_t bits : {0x7fc00000u, 0x7f800000u, 0xff800000u})
+    {
+        {
+            std::ofstream f("nonfinite.wav", std::ios::binary);
+            f.write("RIFF", 4); u32(f, 44); f.write("WAVEfmt ", 8);
+            u32(f, 16); u16(f, 3); u16(f, 2); u32(f, 48000);
+            u32(f, 384000); u16(f, 8); u16(f, 32);
+            f.write("data", 4); u32(f, 8);
+            u32(f, 0x3f000000u); // valid left channel: 0.5
+            u32(f, bits);        // non-finite right channel
+        }
+        assert(!loadAudioFileToFloat("nonfinite.wav", audio, &error));
+        assert(error.find("non-finite") != std::string::npos);
+        assert(!loadAudioFilePreview("nonfinite.wav", preview, &error));
+        assert(error.find("non-finite") != std::string::npos);
+    }
+    std::remove("nonfinite.wav");
     std::remove("broken.wav");
     std::remove("small.wav");
     std::remove("formerly_too_long.wav");
