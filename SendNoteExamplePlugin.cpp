@@ -18,6 +18,7 @@
 #include "DistrhoPluginInfo.h"
 #include "DistrhoPlugin.hpp"
 #include "AudioFileLoader.hpp"
+#include "DrumCloudEditorSize.hpp"
 #include "PitchDetector.hpp"
 #include "FilteredStereoDelay.hpp"
 #include "PolyphonicNoteState.hpp"
@@ -2054,6 +2055,7 @@ private:
 // (så kommer plugin-klassen)
 enum DrumCloudStates {
     stateSamplePath = 0,
+    stateEditorSize,
     stateCount
 };
 
@@ -2125,6 +2127,8 @@ protected:
 // --- State readback (for host save) ---
 String getState(const char* key) const override
 {
+    if (std::strcmp(key, "editorSize") == 0)
+        return String(fEditorSize.c_str());
     if (std::strcmp(key, "samplePath") == 0)
     {
         // ingen logging
@@ -2150,6 +2154,13 @@ String getState(const char* key) const override
 
 void setState(const char* key, const char* value) override
 {
+    if (std::strcmp(key, "editorSize") == 0)
+    {
+        drumcloud::EditorSize size;
+        if (drumcloud::EditorSize::parse(value, size))
+            fEditorSize = size.serialise();
+        return;
+    }
     if (std::strcmp(key, "samplePath") == 0)
     {
         const std::string newPath = value ? value : "";
@@ -2486,6 +2497,14 @@ void setParameterValue(uint32_t index, float value) override
 
 void initState(uint32_t index, State& state) override
 {
+    if (index == stateEditorSize)
+    {
+        state.key = "editorSize";
+        state.defaultValue = "820 740";
+        state.label = "Editor Size";
+        state.hints = 0;
+        return;
+    }
     if (index != stateSamplePath)
         return;
 
@@ -3137,6 +3156,7 @@ private:
     std::atomic<GranularEngine::PreparedSample*> fReady{nullptr};
     std::atomic<GranularEngine::PreparedSample*> fRetired{nullptr};
 
+    std::string fEditorSize = "820 740";
     std::string fSamplePath;
     uint32_t fSampleId = 0;
     float fSamplePing = 0.0f;

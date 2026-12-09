@@ -2,6 +2,7 @@
 
 #include "DistrhoUI.hpp"
 #include "AudioFileLoader.hpp"
+#include "DrumCloudEditorSize.hpp"
 #include "DrumCloudParams.hpp"
 #include "DrumCloudTelemetry.hpp"
 #include "ExternalUrl.hpp"
@@ -220,11 +221,15 @@ protected:
     void stateChanged(const char* key, const char* value) override;
     void onDisplay() override;
     void uiIdle() override;
+    void onResize(const ResizeEvent& ev) override;
     bool onMouse(const MouseEvent& ev) override;
     bool onMotion(const MotionEvent& ev) override;
     void uiFileBrowserSelected(const char* filename) override;
 
 private:
+    bool fEditorSizeReady = false;
+    bool fRestoringEditorSize = false;
+    std::string fLastEditorSize;
     DrumCloudTelemetry* fTelemetry = nullptr;
     static constexpr int kWavePreviewSize = 1024;
     float fWaveMin[kWavePreviewSize]{};
@@ -1697,8 +1702,35 @@ void DrumCloudUI::uiFileBrowserSelected(const char* filename)
     stateChanged("samplePath", selectedPath.c_str());
 }
 
+void DrumCloudUI::onResize(const ResizeEvent& ev)
+{
+    UI::onResize(ev);
+    if (!fEditorSizeReady || fRestoringEditorSize) return;
+    drumcloud::EditorSize size;
+    const std::string text = std::to_string(ev.size.getWidth()) + " "
+                           + std::to_string(ev.size.getHeight());
+    if (drumcloud::EditorSize::parse(text.c_str(), size) && text != fLastEditorSize)
+    {
+        fLastEditorSize = text;
+        setState("editorSize", text.c_str());
+    }
+}
+
 void DrumCloudUI::stateChanged(const char* key, const char* value)
 {
+    if (std::strcmp(key, "editorSize") == 0)
+    {
+        drumcloud::EditorSize size;
+        if (drumcloud::EditorSize::parse(value, size))
+        {
+            fLastEditorSize = size.serialise();
+            fRestoringEditorSize = true;
+            setSize(size.width, size.height);
+            fRestoringEditorSize = false;
+        }
+        fEditorSizeReady = true;
+        return;
+    }
     if (std::strcmp(key, "samplePath") == 0)
     {
         const std::string newPath = value ? value : "";

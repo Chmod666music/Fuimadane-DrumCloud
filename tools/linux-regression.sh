@@ -54,6 +54,10 @@ g++ -std=gnu++17 -O2 -Wall -Wextra tests/transient_detector.cpp -I. \
     -o "$reg_tmp/transient-detector-test"
 "$reg_tmp/transient-detector-test"
 
+g++ -std=gnu++17 -O2 -Wall -Wextra tests/editor_size.cpp -I. \
+    -o "$reg_tmp/editor-size-test"
+"$reg_tmp/editor-size-test"
+
 echo "[2/4] Building Linux CLAP and VST3"
 # Keep sample selection on the host/native portal path. The bundled DPF dialog
 # is intentionally only a fallback when a host cannot service file requests.
