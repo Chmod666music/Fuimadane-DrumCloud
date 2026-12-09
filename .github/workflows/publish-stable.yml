@@ -1,0 +1,146 @@
+name: Publish stable DrumCloud
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/publish-stable.yml]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  linux:
+    name: Package Linux x86-64
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize only required DPF submodules
+        run: |
+          git submodule update --init DPF
+          git -C DPF submodule update --init dgl/src/pugl-upstream
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libdbus-1-dev libgl1-mesa-dev libx11-dev libxcursor-dev libxext-dev libxrandr-dev libxinerama-dev libasound2-dev libjack-jackd2-dev ffmpeg
+      - name: Test and build
+        run: ./tools/linux-regression.sh
+      - name: Create Linux package
+        run: |
+          version=$(cat RELEASE_VERSION)
+          package="Fuimadane-DrumCloud-${version}-linux-x86_64"
+          mkdir -p "dist/${package}"
+          cp -R bin/d_drumcloud.clap bin/d_drumcloud.vst3 "dist/${package}/"
+          cp LICENSE.txt README.md CROSS_PLATFORM_TESTING.md "dist/${package}/"
+          tar -C dist -cJf "dist/${package}.tar.xz" "${package}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux
+          path: dist/*.tar.xz
+          if-no-files-found: error
+
+  windows:
+    name: Package Windows x86-64
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Initialize only required DPF submodules
+        run: |
+          git submodule update --init DPF
+          git -C DPF submodule update --init dgl/src/pugl-upstream
+      - uses: distrho/dpf-makefile-action@v1
+        with:
+          target: win64
+          dpf_path: DPF
+          extraargs: CXX=x86_64-w64-mingw32-g++-posix
+          release: false
+          suffix: -release-build
+      - name: Create Windows package
+        run: |
+          version=$(cat RELEASE_VERSION)
+          package="Fuimadane-DrumCloud-${version}-windows-x86_64"
+          mkdir -p "dist/${package}"
+          cp -R bin/d_drumcloud.clap bin/d_drumcloud.vst3 "dist/${package}/"
+          cp LICENSE.txt README.md CROSS_PLATFORM_TESTING.md "dist/${package}/"
+          cd dist
+          zip -r -9 "${package}.zip" "${package}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-windows
+          path: dist/*.zip
+          if-no-files-found: error
+
+  macos:
+    name: Verify signed macOS release package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Wait for final-source notarization
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          for attempt in $(seq 1 150); do
+            status=$(gh api repos/Chmod666music/dyrekreds/actions/runs/48387607759 --jq '.status')
+            if [ "$status" = completed ]; then
+              result=$(gh api repos/Chmod666music/dyrekreds/actions/runs/48387607759 --jq '.conclusion')
+              test "$result" = success || { echo "Mac signing failed: $result"; exit 1; }
+              source=$(gh api repos/Chmod666music/dyrekreds/actions/runs/48387607759 --jq '.head_sha')
+              test "$source" = "5a436dbba0320e3f85b14516edea2081da1c85f9"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Mac signing has not completed"; exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          repository: Chmod666music/dyrekreds
+          run-id: 48387607759
+          name: DrumCloud-macOS-v1.9.0-signed
+          github-token: ${{ github.token }}
+          path: dist
+      - name: Verify notarization evidence and package checksum
+        shell: bash
+        run: |
+          python3 -c 'import json; assert json.load(open("dist/notarization.json"))["status"] == "Accepted"'
+          sha256sum --check dist/SHA256SUMS.txt
+          test -f dist/Fuimadane-DrumCloud-v1.9.0-macOS-universal.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub stable release
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read release version
+        id: version
+        run: echo "tag=$(cat RELEASE_VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Verify release files
+        run: |
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 3
+          sha256sum dist/* | tee dist/SHA256SUMS.txt
+      - name: Publish stable release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: DrumCloud ${{ steps.version.outputs.tag }}
+          body_path: RELEASE_NOTES.md
+          prerelease: false
+          make_latest: true
+          fail_on_unmatched_files: true
+          files: |
+            dist/*.tar.xz
+            dist/*.zip
+            dist/*.dmg
+            dist/SHA256SUMS.txt
