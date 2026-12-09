@@ -847,7 +847,7 @@ void DrumCloudUI::onDisplay()
     glColor4f(0.62f, 0.64f, 0.69f, 0.96f);
     drawPixelText("FUIMADANE - OPEN WEBSITE", 150.0f, 20.0f, 1.05f);
     glColor4f(0.82f, 0.60f, 0.19f, 0.94f);
-    drawPixelText("V1.9 BETA", W - 78.0f, 20.0f, 1.0f);
+    drawPixelText("V1.9.0", W - 78.0f, 20.0f, 1.0f);
 
     // Waveform frame.
     glColor4f(0.035f, 0.038f, 0.047f, 1.0f);

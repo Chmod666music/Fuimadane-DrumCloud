@@ -1,12 +1,7 @@
 name: Publish numbered beta
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - RELEASE_VERSION
-      - RELEASE_NOTES.md
-      - .github/workflows/release-beta.yml
+  workflow_dispatch:
 
 permissions:
   contents: write

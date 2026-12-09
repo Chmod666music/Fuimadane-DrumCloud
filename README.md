@@ -2,7 +2,7 @@
 
 **Fuimadane DrumCloud** is a granular sample instrument built with the [DISTRHO Plugin Framework](https://github.com/DISTRHO/DPF). It loads WAV, FLAC and MP3 samples and turns them into a playable polyphonic cloud with pitch detection, sample regions, moving grain heads, time stretch, loop/one-shot/ping-pong playback, scan modes, filtered delay and output protection.
 
-The current public test build is [DrumCloud v1.9.0-beta.8](https://github.com/Chmod666music/Fuimadane-DrumCloud/releases/tag/v1.9.0-beta.8), with Linux CLAP/VST3, Windows CLAP/VST3 and universal macOS CLAP/VST3/AU packages. These unsigned builds are a pre-release and must be validated in real hosts before a stable release.
+The stable release is [DrumCloud v1.9.0](https://github.com/Chmod666music/Fuimadane-DrumCloud/releases/tag/v1.9.0), with Linux and Windows CLAP/VST3 and signed, notarized universal macOS CLAP/VST3/AU packages. Windows Bitwig CLAP and VST3 sample/settings/window recall was manually verified by Jon on 9 December 2026. A real Mac DAW retest is not available; compatibility reports are welcome.
 
 ## Build from source
 
@@ -20,7 +20,7 @@ The output goes to `bin/`. See [BUILD.md](BUILD.md) before installing or testing
 
 ## Sample-size limits
 
-This beta accepts WAV, FLAC and MP3 files containing at most **16 million frames** and **32 million decoded float samples**. A stereo file at 48 kHz can be about 5 minutes 33 seconds long; at 44.1 kHz, about 6 minutes 2 seconds. Higher channel counts may hit the decoded-sample limit sooner. These caps protect memory on Linux, Windows and macOS; file size on disk is not a reliable substitute for decoded length.
+DrumCloud accepts WAV, FLAC and MP3 files containing at most **16 million frames** and **32 million decoded float samples**. A stereo file at 48 kHz can be about 5 minutes 33 seconds long; at 44.1 kHz, about 6 minutes 2 seconds. Higher channel counts may hit the decoded-sample limit sooner. These caps protect memory on Linux, Windows and macOS; file size on disk is not a reliable substitute for decoded length.
 
 The waveform preview is prepared in small blocks away from the UI event thread. If a new file is too long, missing, damaged or unsupported, DrumCloud displays the reason and leaves the previously selected sample and waveform in place. A saved project stores the sample **path**, so the audio file must remain at that path for recall. A supported file may still fail DSP preparation if it is changed or removed between validation and playback; the DSP retains its previous audio in that case.
 
