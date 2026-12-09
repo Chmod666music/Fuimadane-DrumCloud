@@ -59,6 +59,14 @@ static bool readBounded(LoadedAudio& out, uint32_t channels, uint32_t sampleRate
             if (err) *err = "decoder returned too many frames";
             return false;
         }
+        for (size_t i = offset; i < offset + static_cast<size_t>(got * channels); ++i)
+        {
+            if (!std::isfinite(out.interleaved[i]))
+            {
+                if (err) *err = "sample contains non-finite audio values";
+                return false;
+            }
+        }
         frames += got;
         out.interleaved.resize(static_cast<size_t>(frames * channels));
         if (got < request) break;
@@ -176,6 +184,14 @@ static bool streamPreview(AudioPreview& out, uint32_t channels, uint32_t sampleR
                 std::min<uint64_t>(AudioPreview::kBins - 1,
                     (frame * AudioPreview::kBins) / totalFrames));
             const float* pcm = block.data() + static_cast<size_t>(i * channels);
+            for (uint32_t ch = 0; ch < channels; ++ch)
+            {
+                if (!std::isfinite(pcm[ch]))
+                {
+                    if (err) *err = "sample contains non-finite audio values";
+                    return false;
+                }
+            }
             float best = pcm[0];
             for (uint32_t ch = 1; ch < channels; ++ch)
                 if (std::abs(pcm[ch]) > std::abs(best)) best = pcm[ch];
